@@ -212,6 +212,7 @@
                     </tbody>
                 </table>
             </div>
+            <div id="paginationKaryawan" class="flex flex-wrap justify-center gap-2 p-4 border-t border-slate-50 bg-slate-50/30"></div>
         </div>
 
         <div class="space-y-4">
@@ -219,11 +220,13 @@
                 <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full md:w-auto">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-bold text-slate-400 uppercase pl-2">Pilih Tanggal:</span>
-                        <input type="date" id="filterTanggal" onchange="renderPayroll()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-rose-500 text-slate-600">
+                        <!-- Ubah onchange memanggil onFilterPayrollChange -->
+                        <input type="date" id="filterTanggal" onchange="onFilterPayrollChange()" class="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-rose-500 text-slate-600">
                     </div>
                     <div class="flex items-center gap-2 w-full sm:w-auto">
                         <span class="text-xs font-bold text-slate-400 uppercase pl-2 sm:pl-0 sm:ml-2">Cari:</span>
-                        <input type="text" id="searchNamaPayroll" oninput="renderPayroll()" placeholder="Nama Karyawan..." class="w-full sm:w-auto px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-rose-500 text-slate-600">
+                        <!-- Ubah oninput memanggil onFilterPayrollChange -->
+                        <input type="text" id="searchNamaPayroll" oninput="onFilterPayrollChange()" placeholder="Nama Karyawan..." class="w-full sm:w-auto px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:border-rose-500 text-slate-600">
                     </div>
                 </div>
                 <div class="flex items-center gap-2 w-full md:w-auto">
@@ -253,6 +256,7 @@
                         </tbody>
                     </table>
                 </div>
+                <div id="paginationPayroll" class="flex flex-wrap justify-center gap-2 p-4 border-t border-slate-100 bg-slate-50/30"></div>
             </div>
         </div>
 
@@ -283,8 +287,17 @@
             jamMasuk: "08:00", jamPulang: "17:00", dendaPersen: 10, toleransiTelat: 3, hariKerja: 26
         };
 
+        // Konfigurasi Variabel Pagination
+        let currentPageKaryawan = 1;
+        let currentPagePayroll = 1;
+        const itemsPerPage = 7;
+
+        // Perbaikan format tanggal ke Realtime Local Device (Bukan UTC)
         const tgl = new Date();
-        const tanggalHariIni = tgl.toISOString().split('T')[0];
+        const year = tgl.getFullYear();
+        const month = String(tgl.getMonth() + 1).padStart(2, '0');
+        const day = String(tgl.getDate()).padStart(2, '0');
+        const tanggalHariIni = `${year}-${month}-${day}`;
         
         document.getElementById('filterTanggal').value = tanggalHariIni;
 
@@ -431,16 +444,46 @@
             }
         }
 
+        window.changePageKaryawan = function(page) {
+            currentPageKaryawan = page;
+            renderKaryawan();
+        }
+
+        function renderPaginationKaryawan(totalPages) {
+            const container = document.getElementById('paginationKaryawan');
+            container.innerHTML = '';
+            if (totalPages <= 1) return;
+            
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement('button');
+                btn.innerText = i;
+                if (currentPageKaryawan === i) {
+                    btn.className = "w-8 h-8 flex items-center justify-center text-xs font-bold rounded-lg transition-all bg-rose-600 text-white shadow-sm";
+                } else {
+                    btn.className = "w-8 h-8 flex items-center justify-center text-xs font-bold rounded-lg transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50";
+                }
+                btn.onclick = () => changePageKaryawan(i);
+                container.appendChild(btn);
+            }
+        }
+
         function renderKaryawan() {
             const tBody = document.getElementById('tableKaryawan');
             tBody.innerHTML = '';
 
             if (karyawan.length === 0) {
                 tBody.innerHTML = `<tr><td colspan="4" class="py-6 text-center font-medium text-slate-400">Belum ada data karyawan terdaftar.</td></tr>`;
+                document.getElementById('paginationKaryawan').innerHTML = '';
                 return;
             }
 
-            karyawan.forEach(emp => {
+            const totalPages = Math.ceil(karyawan.length / itemsPerPage);
+            if (currentPageKaryawan > totalPages && totalPages > 0) currentPageKaryawan = totalPages;
+            
+            const startIdx = (currentPageKaryawan - 1) * itemsPerPage;
+            const paginatedKaryawan = karyawan.slice(startIdx, startIdx + itemsPerPage);
+
+            paginatedKaryawan.forEach(emp => {
                 const txtBank = (emp.bank || emp.rekening) ? `${emp.bank} - ${emp.rekening}` : '<span class="text-slate-400 italic">Belum diset</span>';
                 
                 tBody.innerHTML += `
@@ -458,6 +501,8 @@
                         </td>
                     </tr>`;
             });
+
+            renderPaginationKaryawan(totalPages);
         }
 
         function getFilteredHistory(empId) {
@@ -502,12 +547,41 @@
             return { totalHadir, totalTerlambat, totalIzin };
         }
 
+        window.onFilterPayrollChange = function() {
+            currentPagePayroll = 1; // Reset page ke 1 saat mengganti tanggal atau mencari
+            renderPayroll();
+        }
+
+        window.changePagePayroll = function(page) {
+            currentPagePayroll = page;
+            renderPayroll();
+        }
+
+        function renderPaginationPayroll(totalPages) {
+            const container = document.getElementById('paginationPayroll');
+            container.innerHTML = '';
+            if (totalPages <= 1) return;
+            
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement('button');
+                btn.innerText = i;
+                if (currentPagePayroll === i) {
+                    btn.className = "w-8 h-8 flex items-center justify-center text-xs font-bold rounded-lg transition-all bg-rose-600 text-white shadow-sm";
+                } else {
+                    btn.className = "w-8 h-8 flex items-center justify-center text-xs font-bold rounded-lg transition-all bg-white border border-slate-200 text-slate-600 hover:bg-slate-50";
+                }
+                btn.onclick = () => changePagePayroll(i);
+                container.appendChild(btn);
+            }
+        }
+
         window.renderPayroll = function() {
             const tBody = document.getElementById('tablePayroll');
             tBody.innerHTML = '';
 
             if (karyawan.length === 0) {
                 tBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 font-medium">Registrasikan karyawan terlebih dahulu untuk memproses slip payroll.</td></tr>`;
+                document.getElementById('paginationPayroll').innerHTML = '';
                 return;
             }
 
@@ -533,10 +607,17 @@
 
             if (activeEmployees.length === 0) {
                 tBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-400 font-medium">Tidak ada karyawan yang cocok dengan pencarian atau tanggal terpilih.</td></tr>`;
+                document.getElementById('paginationPayroll').innerHTML = '';
                 return;
             }
 
-            activeEmployees.forEach(emp => {
+            const totalPages = Math.ceil(activeEmployees.length / itemsPerPage);
+            if (currentPagePayroll > totalPages && totalPages > 0) currentPagePayroll = totalPages;
+            
+            const startIdx = (currentPagePayroll - 1) * itemsPerPage;
+            const paginatedEmployees = activeEmployees.slice(startIdx, startIdx + itemsPerPage);
+
+            paginatedEmployees.forEach(emp => {
                 const dailyHistory = getFilteredHistory(emp.id); 
                 const stats = getStatsUpToDate(emp.id);
                 
@@ -603,6 +684,8 @@
                         <td class="py-4 px-6 text-right font-bold text-emerald-600 text-sm">Rp ${finalPay.toLocaleString('id-ID')}</td>
                     </tr>`;
             });
+
+            renderPaginationPayroll(totalPages);
         }
 
         window.downloadExcel = function() {
